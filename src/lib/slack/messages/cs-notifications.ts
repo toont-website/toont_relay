@@ -46,6 +46,16 @@ type AlimtalkSendFailurePayload = {
   };
 };
 
+type FerroCollectFailedPayload = {
+  channelId?: unknown;
+  kind?: string;
+  title?: string;
+  since?: string | null;
+  lastSuccessAt?: string | null;
+  lastFinishedAt?: string | null;
+  errorSummary?: string | null;
+};
+
 export function resolveSlackChannelId(channelId: unknown, fallbackChannelId: string): string {
   return typeof channelId === "string" && validChannelIdPattern.test(channelId)
     ? channelId
@@ -172,6 +182,54 @@ export function buildAlimtalkSendFailureSlackMessage(data: AlimtalkSendFailurePa
       {
         color: "#FF3B30",
         blocks,
+      },
+    ],
+  };
+}
+
+const FERRO_KIND_LABEL: Record<string, string> = {
+  login_failed: "Ferro 로그인 실패",
+  no_data: "Ferro 목록을 받지 못함",
+  page_changed: "Ferro 페이지 구조가 바뀜",
+  timeout: "Ferro 응답 시간 초과",
+  error: "Ferro 수집 오류",
+  stale: "Ferro 수집이 45분 넘게 성공하지 못함",
+};
+
+// ISO 시각을 한국 시간(KST)으로 보여 준다. 읽을 수 없으면 "-".
+export function formatKstTime(iso: unknown): string {
+  if (typeof iso !== "string") return "-";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "-";
+  const kst = new Date(ms + 9 * 60 * 60 * 1000).toISOString();
+  return `${kst.slice(0, 10)} ${kst.slice(11, 16)} (KST)`;
+}
+
+// Ferro 수집이 멈추거나 실패했을 때. 이름·전화번호 같은 개인정보는 싣지 않는다.
+export function buildFerroCollectFailedSlackMessage(data: FerroCollectFailedPayload, fallbackChannelId: string) {
+  const channel = resolveSlackChannelId(data.channelId, fallbackChannelId);
+  const kind = typeof data.kind === "string" ? data.kind : "";
+  const title = data.title || FERRO_KIND_LABEL[kind] || "Ferro 수집 확인 필요";
+  const lines = [
+    `🚨 *Ferro 수집 문제*`,
+    "",
+    `*종류:* ${title}`,
+    `*문제 시작:* ${formatKstTime(data.since)}`,
+    `*마지막 성공:* ${formatKstTime(data.lastSuccessAt)}`,
+    `*마지막 실행:* ${formatKstTime(data.lastFinishedAt)}`,
+  ];
+  if (typeof data.errorSummary === "string" && data.errorSummary.trim()) {
+    lines.push(`*오류 요약:* ${data.errorSummary.trim().slice(0, 300)}`);
+  }
+  lines.push("", "Ferro 배송 현황이 CS에 반영되지 않을 수 있어요. 같은 문제는 6시간마다 다시 알려요.");
+
+  return {
+    channel,
+    text: `🚨 Ferro 수집 문제: ${title}`,
+    attachments: [
+      {
+        color: "#FF3B30",
+        blocks: [{ type: "section", text: { type: "mrkdwn", text: lines.join("\n") } }],
       },
     ],
   };
