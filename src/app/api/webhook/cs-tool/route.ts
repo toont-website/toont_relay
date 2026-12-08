@@ -20,6 +20,7 @@ import type { CsToolWebhookEvent } from "@/lib/cs-tool/types";
 import {
   buildAlimtalkDailySummarySlackMessage,
   buildAlimtalkSendFailureSlackMessage,
+  buildFerroCollectFailedSlackMessage,
   buildOrderReminderSlackMessage,
 } from "@/lib/slack/messages/cs-notifications";
 
@@ -290,6 +291,13 @@ export async function POST(request: NextRequest) {
     if (event.event === "alimtalk.send_failed") {
       await slackClient.chat.postMessage(
         buildAlimtalkSendFailureSlackMessage(event.data, env.SLACK_CHANNEL_OPERATION)
+      );
+    }
+
+    if (event.event === "ferro.collect_failed") {
+      // 전용 채널 설정이 없으면 운영 알림 채널로 보낸다.
+      await slackClient.chat.postMessage(
+        buildFerroCollectFailedSlackMessage(event.data, env.SLACK_CHANNEL_FERRO_ALERT ?? env.SLACK_CHANNEL_OPERATION)
       );
     }
 

@@ -345,6 +345,7 @@ export interface CsToolWebhookEvent {
     | "order.reminder_due"
     | "alimtalk.daily_summary"
     | "alimtalk.send_failed"
+    | "ferro.collect_failed"
     | "inventory.updated"
     | "inventory.low_stock";
   data: CsToolWebhookData;

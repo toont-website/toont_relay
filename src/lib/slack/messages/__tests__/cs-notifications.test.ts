@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildAlimtalkDailySummarySlackMessage,
   buildAlimtalkSendFailureSlackMessage,
+  buildFerroCollectFailedSlackMessage,
+  formatKstTime,
   buildOrderReminderSlackMessage,
   resolveSlackChannelId,
 } from "../cs-notifications";
@@ -68,5 +70,58 @@ describe("CS notification Slack messages", () => {
     expect(message.text).toContain("IN-012");
     expect(message.attachments[0].blocks[0].text.text).toContain("SENDON_REQUEST_FAILED");
     expect(message.attachments[0].blocks[1].elements[0].text.text).toBe("실패 이력 보기");
+  });
+});
+
+const text = (m: ReturnType<typeof buildFerroCollectFailedSlackMessage>) =>
+  (m.attachments[0].blocks[0] as { text: { text: string } }).text.text;
+
+describe("formatKstTime", () => {
+  it("UTC 시각을 KST로 바꾼다", () => {
+    expect(formatKstTime("2026-12-08T15:30:00.000Z")).toBe("2026-12-09 00:30 (KST)");
+  });
+  it("값이 없거나 잘못되면 -", () => {
+    expect(formatKstTime(null)).toBe("-");
+    expect(formatKstTime("abc")).toBe("-");
+  });
+});
+
+describe("buildFerroCollectFailedSlackMessage", () => {
+  const data = {
+    kind: "login_failed",
+    title: "Ferro 로그인 실패",
+    since: "2026-12-08T01:00:00.000Z",
+    lastSuccessAt: "2026-12-08T00:45:00.000Z",
+    lastFinishedAt: "2026-12-08T01:00:00.000Z",
+  };
+
+  it("종류와 KST 시각을 담아 기본 채널로 보낸다", () => {
+    const m = buildFerroCollectFailedSlackMessage(data, "COPERATION");
+    expect(m.channel).toBe("COPERATION");
+    expect(m.text).toContain("Ferro 로그인 실패");
+    expect(text(m)).toContain("*마지막 성공:* 2026-12-08 09:45 (KST)");
+    expect(text(m)).toContain("*문제 시작:* 2026-12-08 10:00 (KST)");
+    expect(text(m)).not.toContain("오류 요약");
+  });
+
+  it("제목이 없으면 종류로 찾고, 오류 요약은 300자까지만 싣는다", () => {
+    const m = buildFerroCollectFailedSlackMessage(
+      { kind: "stale", lastSuccessAt: null, errorSummary: "x".repeat(500) },
+      "COPERATION"
+    );
+    expect(m.text).toContain("45분 넘게");
+    expect(text(m)).toContain("*마지막 성공:* -");
+    expect(text(m)).toContain(`*오류 요약:* ${"x".repeat(300)}`);
+    expect(text(m)).not.toContain("x".repeat(301));
+  });
+
+  it("알 수 없는 종류·빈 값도 깨지지 않는다", () => {
+    const m = buildFerroCollectFailedSlackMessage({}, "COPERATION");
+    expect(m.text).toContain("Ferro 수집 확인 필요");
+  });
+
+  it("올바른 channelId가 오면 그 채널을 쓴다", () => {
+    expect(buildFerroCollectFailedSlackMessage({ ...data, channelId: "CABC1" }, "COPERATION").channel).toBe("CABC1");
+    expect(buildFerroCollectFailedSlackMessage({ ...data, channelId: "bad" }, "COPERATION").channel).toBe("COPERATION");
   });
 });

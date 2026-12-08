@@ -24,6 +24,8 @@ const envSchema = z.object({
   SLACK_CHANNEL_ORDER: z.string().startsWith("C"),
   SLACK_CHANNEL_INVENTORY: z.string().startsWith("C"),
   SLACK_CHANNEL_OPERATION: z.string().startsWith("C"),
+  // Ferro 수집 실패 알림 채널. 없으면 SLACK_CHANNEL_OPERATION으로 보낸다.
+  SLACK_CHANNEL_FERRO_ALERT: z.string().startsWith("C").optional(),
   CRON_SECRET: z.string().min(1),
   HEALTH_CHECK_DEVICE_THRESHOLD_MINUTES: z.coerce.number().int().min(1).default(30),
   // 스테이징 CS(렌탈 이상 접수 시험): 서명 비밀값, 답을 보낼 CS API, 시험 채널. 없으면 스테이징 사건은 받지 않는다.
